@@ -37,7 +37,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    const timer = setTimeout(() => {
+      void refreshUser();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [refreshUser]);
 
   const loginWithToken = (token: string, nextUser: User) => {

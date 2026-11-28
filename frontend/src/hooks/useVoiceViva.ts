@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 interface SpeechRecognitionEventLike {
   resultIndex: number;
@@ -24,9 +24,25 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export function useVoiceViva(onTranscriptUpdate: (text: string) => void) {
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [ttsSupported, setTtsSupported] = useState(false);
+  const speechSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => {
+      const win = window as unknown as {
+        SpeechRecognition?: new () => SpeechRecognitionLike;
+        webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+      };
+      return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+    },
+    () => false
+  );
+  const ttsSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => "speechSynthesis" in window,
+    () => false
+  );
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [micPermissionError, setMicPermissionError] = useState("");
@@ -40,14 +56,6 @@ export function useVoiceViva(onTranscriptUpdate: (text: string) => void) {
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionLike;
-      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-    };
-    setSpeechSupported(Boolean(win.SpeechRecognition || win.webkitSpeechRecognition));
-    setTtsSupported("speechSynthesis" in window);
-
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
